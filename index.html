@@ -1,0 +1,397 @@
+<!DOCTYPE html><html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>⚔️ FantaGuerra PRO</title><style>
+
+body{
+font-family:Arial;
+background:#0f172a;
+color:white;
+text-align:center;
+padding:20px;
+}
+
+h1{color:#ef4444;}
+
+.box{
+background:#1e293b;
+padding:20px;
+margin:20px auto;
+border-radius:10px;
+max-width:700px;
+box-shadow:0 0 10px rgba(0,0,0,0.5);
+}
+
+input,select,button{
+padding:10px;
+margin:5px;
+border-radius:5px;
+border:none;
+}
+
+button{
+background:#ef4444;
+color:white;
+cursor:pointer;
+}
+
+button:hover{
+background:#dc2626;
+}
+
+ul{list-style:none;padding:0;}
+
+li{
+background:#334155;
+margin:5px;
+padding:8px;
+border-radius:5px;
+}
+
+.small{
+font-size:12px;
+opacity:0.7;
+}
+
+</style></head><body><h1>⚔️ FantaGuerra PRO</h1><div class="box"><h2>🏟 Leghe</h2><select id="leagueSelect"></select>
+<button onclick="deleteLeague()">❌ Elimina lega</button>
+
+<br><input id="newLeague" placeholder="Nuova lega">
+<button onclick="addLeague()">Crea lega</button></div><div class="box"><h2>👥 Giocatori</h2><input id="playerName" placeholder="Nome giocatore">
+<button onclick="addPlayer()">Aggiungi</button><ul id="playerList"></ul></div><div class="box"><h2>➕ Evento politico</h2><input id="newEvent" placeholder="Nuovo evento">
+<button onclick="addEvent()">Aggiungi evento</button><ul id="eventList"></ul></div><div class="box"><h2>🎯 Scommessa</h2><select id="event"></select>
+
+<br><select id="playerBet"></select>
+
+<br><input id="betAmount" type="number" placeholder="Crediti"><br><button onclick="placeBet()">Scommetti</button>
+
+<ul id="betList"></ul></div><div class="box"><h2>📢 Risultato evento</h2><select id="resultEvent"></select>
+
+<br><button onclick="resolveEvent(true)">Evento successo</button>
+<button onclick="resolveEvent(false)">Evento NON successo</button>
+
+</div><div class="box"><h2>📜 Cronologia</h2><ul id="history"></ul></div><div class="box"><h2>🏆 Classifica</h2><ul id="ranking"></ul></div><script>
+
+let leagues = JSON.parse(localStorage.getItem("leagues")) || {}
+
+let currentLeague = Object.keys(leagues)[0] || null
+
+let defaultEvents = [
+
+"Putin annuncia nuova operazione militare",
+"Nuove sanzioni contro la Russia",
+"Crisi diplomatica USA-Cina",
+"La NATO interviene in un conflitto",
+"Colpo di stato in un paese",
+"Accordo di pace internazionale",
+"la corea del nord entra in guerra con l'iran",
+
+]
+
+function saveData(){
+localStorage.setItem("leagues",JSON.stringify(leagues))
+}
+
+function addLeague(){
+
+let name=document.getElementById("newLeague").value.trim()
+
+if(name=="" || leagues[name]) return
+
+leagues[name]={
+players:[],
+events:[...defaultEvents],
+bets:[],
+history:[]
+}
+
+currentLeague=name
+
+saveData()
+
+updateLeagueSelect()
+
+loadLeague()
+
+}
+
+function deleteLeague(){
+
+if(!currentLeague) return
+
+if(!confirm("Eliminare questa lega?")) return
+
+delete leagues[currentLeague]
+
+currentLeague=Object.keys(leagues)[0] || null
+
+saveData()
+
+updateLeagueSelect()
+
+loadLeague()
+
+}
+
+function updateLeagueSelect(){
+
+let select=document.getElementById("leagueSelect")
+
+select.innerHTML=""
+
+Object.keys(leagues).forEach(l=>{
+select.innerHTML+=`<option value="${l}">${l}</option>`
+})
+
+select.value=currentLeague
+
+}
+
+document.getElementById("leagueSelect").addEventListener("change",()=>{
+currentLeague=document.getElementById("leagueSelect").value
+loadLeague()
+})
+
+function addPlayer(){
+
+let name=document.getElementById("playerName").value.trim()
+
+if(name=="") return
+
+leagues[currentLeague].players.push({
+name:name,
+credits:500
+})
+
+saveData()
+
+updatePlayers()
+
+document.getElementById("playerName").value=""
+
+}
+
+function removePlayer(index){
+
+let league=leagues[currentLeague]
+
+let player=league.players[index].name
+
+if(!confirm("Eliminare "+player+" ?")) return
+
+league.players.splice(index,1)
+
+saveData()
+
+updatePlayers()
+
+}
+
+function updatePlayers(){
+
+let league=leagues[currentLeague]
+
+let list=document.getElementById("playerList")
+let select=document.getElementById("playerBet")
+
+list.innerHTML=""
+select.innerHTML=""
+
+league.players.forEach((p,i)=>{
+
+list.innerHTML+=`
+<li>
+${p.name} - 💰 ${p.credits}
+<button onclick="removePlayer(${i})">❌</button>
+</li>
+`
+
+select.innerHTML+=`<option value="${i}">${p.name}</option>`
+
+})
+
+updateRanking()
+
+}
+
+function addEvent(){
+
+let e=document.getElementById("newEvent").value.trim()
+
+if(e=="") return
+
+leagues[currentLeague].events.push(e)
+
+saveData()
+
+updateEvents()
+
+document.getElementById("newEvent").value=""
+
+}
+
+function updateEvents(){
+
+let league=leagues[currentLeague]
+
+let select=document.getElementById("event")
+let list=document.getElementById("eventList")
+
+select.innerHTML=""
+list.innerHTML=""
+
+league.events.forEach(ev=>{
+
+select.innerHTML+=`<option>${ev}</option>`
+list.innerHTML+=`<li>${ev}</li>`
+
+})
+
+}
+
+function placeBet(){
+
+let league=leagues[currentLeague]
+
+let event=document.getElementById("event").value
+let playerIndex=document.getElementById("playerBet").value
+let amount=parseInt(document.getElementById("betAmount").value)
+
+if(!amount || amount<=0) return
+
+let player=league.players[playerIndex]
+
+if(player.credits<amount){
+alert("Crediti insufficienti")
+return
+}
+
+player.credits-=amount
+
+league.bets.push({
+player:player.name,
+event:event,
+amount:amount
+})
+
+league.history.push(`${player.name} scommette ${amount} su ${event}`)
+
+saveData()
+
+updatePlayers()
+updateBets()
+
+}
+
+function updateBets(){
+
+let league=leagues[currentLeague]
+
+let list=document.getElementById("betList")
+let result=document.getElementById("resultEvent")
+
+list.innerHTML=""
+result.innerHTML=""
+
+let unique=[...new Set(league.bets.map(b=>b.event))]
+
+unique.forEach(ev=>{
+result.innerHTML+=`<option>${ev}</option>`
+})
+
+league.bets.forEach(b=>{
+list.innerHTML+=`<li>${b.player} scommette ${b.amount} su ${b.event}</li>`
+})
+
+updateHistory()
+
+}
+
+function resolveEvent(success){
+
+let league=leagues[currentLeague]
+
+let event=document.getElementById("resultEvent").value
+
+if(success){
+
+league.bets.forEach(b=>{
+
+if(b.event==event){
+
+let player=league.players.find(p=>p.name==b.player)
+
+player.credits+=b.amount*2
+
+league.history.push(`${player.name} vince ${b.amount*2} su ${event}`)
+
+}
+
+})
+
+league.history.push("Evento successo: "+event)
+
+}else{
+
+league.history.push("Evento NON successo: "+event)
+
+}
+
+league.bets=league.bets.filter(b=>b.event!=event)
+
+saveData()
+
+updatePlayers()
+updateBets()
+updateRanking()
+
+}
+
+function updateRanking(){
+
+let league=leagues[currentLeague]
+
+let ranking=document.getElementById("ranking")
+
+ranking.innerHTML=""
+
+let sorted=[...league.players].sort((a,b)=>b.credits-a.credits)
+
+sorted.forEach(p=>{
+ranking.innerHTML+=`<li>🏆 ${p.name} - ${p.credits}</li>`
+})
+
+}
+
+function updateHistory(){
+
+let league=leagues[currentLeague]
+
+let list=document.getElementById("history")
+
+list.innerHTML=""
+
+league.history.slice(-30).forEach(h=>{
+list.innerHTML+=`<li>${h}</li>`
+})
+
+}
+
+function loadLeague(){
+
+if(!currentLeague) return
+
+updatePlayers()
+updateEvents()
+updateBets()
+updateRanking()
+updateHistory()
+
+}
+
+updateLeagueSelect()
+
+if(currentLeague) loadLeague()
+
+</script></body>
+</html>
